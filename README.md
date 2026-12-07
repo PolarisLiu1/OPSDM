@@ -27,22 +27,6 @@ At inference the harness and teacher are off. The student fills the bank chunk b
 </p>
 <p align="center"><em>A user switches from keto to vegan. The student drafts a new CREATE. Forward consistency finds the stored keto entry; backward utility asks whether a future “vegan meal plan” query would still be answerable. Closed-loop verification therefore rewrites the draft as an UPDATE of the existing entry.</em></p>
 
-## Results
-
-Evaluation is greedy (temperature 0). Chunk size is 2048 with a 512-token soft overflow. Retrieval uses top-k 10, per-query top-k 2, and final-answer top-k 10. The memory schema is structured. All six splits use similarity threshold **0.3**.
-
-PersonaMem 128K is the first 150 rows of the curriculum. Average is `0.5 * mean(PersonaMem) + 0.5 * mean(PERMA)`. A row counts as correct only when the JSONL field `correct` is `true`.
-
-| Split | File | Questions | Acc. |
-|---|---|---:|---:|
-| PersonaMem 32K | `personamem_curriculum_test_32k.jsonl` | 225 | 49.33 |
-| PersonaMem 128K | `personamem_curriculum_test_128k.jsonl` | 150 | 48.67 |
-| PERMA clean | `perma_user6_4_test_c.jsonl` | 162 | 51.23 |
-| PERMA noisy | `perma_user6_4_test_n.jsonl` | 162 | 38.60 |
-| PERMA multi-clean | `perma_user6_4_test_multi_c.jsonl` | 57 | 49.38 |
-| PERMA multi-noisy | `perma_user6_4_test_multi_n.jsonl` | 57 | 35.09 |
-| **Average** | | | **46.29** |
-
 ## Installation
 
 Python 3.10+, CUDA GPUs, and a local [verl](https://github.com/volcengine/verl) 0.7 install are required.
