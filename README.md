@@ -95,7 +95,3 @@ For the untrained-writer baseline, set `WRITER_MODEL` to the same Qwen3-4B used 
 
 ```bibtex
 ```
-
-## License
-
-Use of this code is subject to the licenses of verl, vLLM, the model weights, and any third-party packages you install.
