@@ -18,7 +18,7 @@ The paper recipe is:
 3. **Dual-perspective supervision.** MemoryHarness runs *forward consistency* (create vs update) and *backward utility* (will this fact answer later questions), then proposes **one** revision of the draft.
 4. **Token-level self-distillation.** A frozen (then EMA) teacher scores the same on-policy tokens under that privileged prefix. There is no MCQ reward on memory steps.
 
-At inference the harness and teacher are off. The memory writer is **Qwen3-4B** (not Instruct). The student fills the bank chunk by chunk; a frozen Qwen2.5-7B-Instruct answer model reads retrieved memories and answers the MCQ. Chunk tokenization uses the untrained Qwen3-4B tokenizer.
+At inference the harness and teacher are off. The student fills the bank chunk by chunk; a frozen Qwen2.5-7B-Instruct answer model reads retrieved memories and answers the MCQ.
 
 ### Case: what the two checks change
 
@@ -107,27 +107,9 @@ If the servers are already running, set `START_SERVERS=0`. The writer served nam
 
 For the untrained-writer baseline, set `WRITER_MODEL` to the same Qwen3-4B used as `TOKENIZER`.
 
-## Layout
-
-```
-fig/                                 method figure and case figure
-data/processed/                      six evaluation JSONL files
-opsdm_train/eval/                    PersonaMem / PERMA evaluation
-opsdm_train/data_prep/               parquet prep, chunking, MemoryBank, BGE
-opsdm_train/harnesses/memory/        CREATE/UPDATE prompts and MemoryHarness
-opsdm_train/src/opsdm/               trainer, replay, Hydra config
-opsdm_train/src/rewards/opsdm_reward.py
-opsdm_train/scripts/train_opsdm_personamem.sh
-opsdm_train/scripts/paper_eval.sh
-```
-
 ## Citation
 
 ```bibtex
-@article{opsdm2026,
-  title={OPSDM: On-Policy Self-Distillation for Personalized Agent Memory via Dual-Perspective Supervision},
-  year={2026}
-}
 ```
 
 ## License
