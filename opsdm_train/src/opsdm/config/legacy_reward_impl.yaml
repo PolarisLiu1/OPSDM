@@ -1,0 +1,9 @@
+# Stub for verl defaults that reference ``legacy_reward_impl`` (backward-compat placeholders).
+
+custom_reward_function:
+  path: null
+  name: null
+
+reward_model:
+  enable: null
+  reward_manager: null

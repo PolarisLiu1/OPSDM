@@ -1,0 +1,19 @@
+# Optional Hydra config group for newer verl installs that include
+# ``- reward@reward: reward`` in defaults. OPSDM uses top-level keys in
+# opsdm_trainer.yaml; this file exists so mixed verl versions can compose.
+
+num_workers: 8
+
+custom_reward_function:
+  path: null
+  name: compute_score
+
+reward_manager:
+  name: naive
+
+reward_model:
+  enable: false
+  enable_resource_pool: false
+  n_gpus_per_node: 8
+  nnodes: 0
+  model_path: null

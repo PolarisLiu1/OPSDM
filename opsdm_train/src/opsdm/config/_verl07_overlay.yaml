@@ -1,0 +1,43 @@
+# Fields required by verl 0.7 RayPPOTrainer but missing from MemAgent _base_memagent_ppo.
+# Merged in opsdm.verl07_config_compat.apply_verl07_config_compat().
+
+critic:
+  enable: null
+  data_loader_seed: 42
+
+reward_model:
+  use_reward_loop: false
+  enable_resource_pool: false
+  n_gpus_per_node: 8
+  nnodes: 0
+  reward_loop_source: register
+  reward_loop_module_path: null
+  reward_loop_class_name: null
+  num_workers: 1
+
+trainer:
+  device: cuda
+  use_legacy_worker_impl: auto
+  validation_data_dir: null
+  rollout_data_dir: null
+  remove_previous_ckpt_in_save: false
+  del_local_ckpt_after_load: false
+  max_actor_ckpt_to_keep: null
+  max_critic_ckpt_to_keep: null
+  ray_wait_register_center_timeout: 300
+  esi_redundant_time: 0
+
+algorithm:
+  rollout_correction:
+    rollout_is: null
+    rollout_is_threshold: 2.0
+    rollout_rs: null
+    rollout_rs_threshold: null
+    rollout_rs_threshold_lower: null
+    rollout_token_veto_threshold: null
+    bypass_mode: false
+    loss_type: ppo_clip
+    rollout_is_batch_normalize: false
+
+transfer_queue:
+  enable: false

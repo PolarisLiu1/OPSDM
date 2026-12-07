@@ -1,0 +1,259 @@
+# OPSDM (PersonaMem memory chunk) — Hydra config aligned with bundled verl-0.7.0.
+# Base defaults from verl/trainer/config/_generated_ppo_trainer.yaml (local copy).
+
+defaults:
+  - _base_verl07_ppo
+  - _self_
+
+benchmark: opsdm
+
+data:
+  # ``train_files`` set by train_opsdm_personamem.sh (``TRAIN_FILE``); do not use base gsm8k paths.
+  train_files: null
+  val_files: null
+  return_raw_chat: true
+  # Qwen3 reasoning: enable_thinking=false → weak mode (direct answer, no thinking block in template)
+  apply_chat_template_kwargs:
+    enable_thinking: false
+  train_batch_size: 8
+  max_prompt_length: 8192
+  max_response_length: 2048
+  filter_overlong_prompts: true
+  truncation: left
+  # When enabled, each batch mixes 2–4 contexts; chunks within a context are randomly
+  # permuted each epoch (not consecutive chunk_idx). Online replay still uses chunk_idx order.
+  episode_batch_sampler:
+    enable: true
+    contexts_per_batch_min: 2
+    contexts_per_batch_max: 4
+    contexts_per_batch_target: 3
+    shuffle_chunks_within_context: true
+    shuffle_batches: true
+    drop_last: false
+
+actor_rollout_ref:
+  hybrid_engine: true
+  model:
+    enable_gradient_checkpointing: true
+    use_remove_padding: true
+  actor:
+    optim:
+      lr: 1e-6
+      lr_warmup_steps: 20
+      lr_scheduler_type: cosine
+      min_lr_ratio: 0.1
+    ppo_mini_batch_size: 8
+    ppo_micro_batch_size_per_gpu: 1
+    fsdp_config:
+      param_offload: true
+      optimizer_offload: true
+  ref:
+    fsdp_config:
+      param_offload: true
+  rollout:
+    name: vllm
+    mode: async
+    # false: avoid vLLM cumem sleep/wake crash on hybrid weight sync (see train script FREE_CACHE_ENGINE)
+    free_cache_engine: false
+    enforce_eager: false
+    gpu_memory_utilization: 0.55
+    max_model_len: 10240
+    tensor_model_parallel_size: 1
+    n: 1
+    temperature: 1.0
+    top_p: 1.0
+    val_kwargs:
+      n: 1
+      temperature: 0
+      do_sample: false
+    agent:
+      # Must divide data.train_batch_size; train_opsdm_personamem.sh sets this from TRAIN_BATCH_SIZE
+      num_workers: 8
+
+algorithm:
+  gamma: 1.0
+  lam: 1.0
+  adv_estimator: grpo
+  norm_adv_by_std_in_grpo: true
+  use_kl_in_reward: false
+  kl_penalty: kl
+  kl_ctrl:
+    type: fixed
+    kl_coef: 0.001
+    horizon: 10000
+    target_kl: 0.1
+  grpo_use_adv: true
+
+opsdm:
+  loss_type: forward_kl
+  beta: 0.5
+  chunk_size: 256
+  max_length: 10240
+  # Qwen3-4B: train script keeps student/teacher thinking off unless overridden.
+  # If the chat template has no enable_thinking switch, the kwarg is dropped.
+  mask_memory_operations_only: true
+  pass_enable_thinking: true
+  teacher_enable_thinking: true
+  # Log one student rollout sample to console each training step.
+  log_train_sample: true
+  log_train_sample_max_chars: 5000
+  # Per-token KL cap: min(KL_t, tau) before mean; reduces format-token gradient spikes.
+  kl_clip_tau: 2.0
+  max_response_kl_tokens: null
+  sample_ratio: 1.0
+  entropy_alpha: 2.0
+  jsd_gamma: 0.0
+  jsd_topk: 0
+  reward_beta: null
+  # Optional DPO + OPSD hybrid:
+  #   y_l = student rollout under standard prompt
+  #   y_w = stored teacher output from data prep (extra_info.teacher_memory_operations)
+  #   total_loss = loss_weight * dpo_loss + kl_weight * OPSD_recovery_KL
+  dpo:
+    enable: false
+    beta: 0.1
+    loss_weight: 0.1
+    kl_weight: 1.0
+  # EMA teacher: θ_ref ← α·θ_ref + (1−α)·θ_student each step.
+  # Prevents 2nd-epoch degradation by evolving teacher alongside student.
+  ema_teacher:
+    enable: true
+    alpha: 0.999
+  # Importance weighting: weight chunks by teacher ops density.
+  # Chunks with more teacher ops get higher weight; empty chunks get min_weight.
+  importance_weighting:
+    enable: false
+    min_weight: 0.3
+    ops_norm: 5.0
+  # Online replay: rebuild the memory shown to the current chunk by asking the
+  # current student rollout model to process prior chunks from the same context.
+  # This removes the student-input dependency on teacher-generated data-prep memory.
+  # PersonaMem MCQ validation during training (chunk ingest + memory bank + final MCQ).
+  mcq_val:
+    enable: false
+    data_path: null
+    max_samples: -1
+    # Parallel MCQ eval samples (ThreadPoolExecutor size).
+    batch_size: 8
+    memory_schema: structured
+    chunk_soft_overflow: 512
+    mem_max_tokens: 1024
+    mem_temperature: 0.0
+    answer_max_tokens: 512
+  online_student_replay:
+    enable: true
+    # 0 = replay all prior chunks; use a small value to bound extra rollout cost.
+    max_prior_chunks: 0
+    max_tokens: 1024
+    temperature: 0.0
+    # Merge same-episode chunks in a batch: replay prior chunks only once per episode.
+    group_by_episode: true
+    # Dedicated vLLM for memory-prefix replay (decoupled from colocated training vLLM).
+    # By default the trainer auto-starts vLLM after each checkpoint export.
+    auto_start_replay_vllm: true
+    external_vllm_base_url: null
+    replay_model: null
+    replay_checkpoint_dir: null
+    export_replay_checkpoint: true
+    replay_vllm_port: 8002
+    replay_vllm_gpu: null
+    replay_vllm_tp: 1
+    replay_vllm_max_model_len: 10000
+    replay_vllm_gpu_memory_utilization: 0.75
+    replay_vllm_startup_timeout_s: 900
+    replay_vllm_health_wait_s: 30
+    concurrency: 4
+    # BGE: match data prep (batch ``encode(plan.chunk_texts)`` per episode; default max_len=8192).
+    embedding_max_length: 8192
+    embedding_batch_size: 32
+    # Physical GPU index within CUDA_VISIBLE_DEVICES (single GPU; avoids 5-GPU process pool).
+    embedding_device: null
+    embedding_gpu_id: 0
+  # Dedicated vLLM for MemoryHarness after student rollout.
+  # Lifecycle: online replay → student rollout → start aux vLLM for harness →
+  # wait all harness jobs + release VRAM → FSDP update.
+  auxiliary_vllm:
+    enable: false
+    model_path: null
+    model_name: null
+    port: 8003
+    cuda_visible_devices: "0,1,2,3"
+    tensor_parallel_size: 4
+    max_model_len: 10000
+    gpu_memory_utilization: 0.5
+    startup_timeout_s: 900
+    gpu_clear_timeout_s: 120.0
+  # IEWD: down-weight teacher-uncertain tokens; up-weight teacher-confident disagreement.
+  iewd:
+    enable: false
+    beta: 0.5
+    gamma: 0.5
+    weight_floor: 0.05
+    weight_cap: 3.0
+    weight_normalize: true
+
+opsd:
+  loss_type: forward_kl
+  beta: 0.5
+  chunk_size: 256
+  max_length: 10240
+  kl_clip_tau: 2.0
+  sample_ratio: 1.0
+  entropy_alpha: 2.0
+  jsd_gamma: 0.0
+  jsd_topk: 0
+  reward_beta: null
+  iewd:
+    enable: false
+    beta: 0.5
+    gamma: 0.5
+    weight_floor: 0.05
+    weight_cap: 3.0
+    weight_normalize: true
+
+custom_reward_function:
+  path: null
+  name: compute_score
+  reward_kwargs: {}
+
+reward_model:
+  enable: false
+  use_reward_loop: false
+  reward_manager: naive
+  launch_reward_fn_async: false
+
+harness:
+  port: 8000
+  model_name: Qwen3-4B
+  model_path: ${actor_rollout_ref.model.path}
+  workers: 8
+  val_workers: 8
+  opsdm:
+    temperature: 0.1
+    chunk_tokens: 2048
+    retrieval_top_k: 10
+    per_query_top_k: 2
+    similarity_threshold: 0.3
+    final_memory_top_k: 10
+    embedding_model: BAAI/bge-m3
+
+trainer:
+  balance_batch: false
+  total_epochs: 3
+  total_training_steps: null
+  project_name: opsdm
+  experiment_name: opsdm_personamem
+  logger: ["console"]
+  device: cuda
+  use_legacy_worker_impl: auto
+  nnodes: 1
+  n_gpus_per_node: 8
+  save_freq: 50
+  test_freq: 0
+  val_before_train: false
+  critic_warmup: 0
+  default_local_dir: checkpoints/opsdm/opsdm_personamem
+
+ray_kwargs:
+  ray_init:
+    num_cpus: null
