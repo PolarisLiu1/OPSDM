@@ -2,7 +2,7 @@
 
 **On-Policy Self-Distillation for Personalized Agent Memory via Dual-Perspective Supervision**
 
-Personalized agents have to write, update, and retrieve user-specific facts over dialogues that are much longer than one context window. Sequence-level RL only scores the memory bank after the whole dialogue, so every chunk receives the same delayed reward. **OPSDM** instead supervises each chunk at the **token** level.
+Personalized agents have to write, update, and retrieve user-specific facts over dialogues that are much longer than one context window. Sequence-level RL only scores the memory bank after the whole dialogue, so every chunk receives the same delayed reward. **OPSDM** instead supervises each chunk at the token level.
 
 Additional experimental details are in our [Supplemental Information](SUPPLEMENTAL%20INFORMATION.pdf).
 
@@ -58,7 +58,7 @@ export CUDA_VISIBLE_DEVICES=0,1,2,3,4
 bash scripts/train_opsdm_personamem.sh
 ```
 
-This launches `python -m opsdm.main_opsdm` with Hydra config `opsdm_train/src/opsdm/config/opsdm_trainer.yaml`. Defaults match the paper: online replay on, structured schema, similarity 0.3, forward KL with clip tau 2.0, EMA teacher on.
+This launches `python -m opsdm.main_opsdm` with Hydra config `opsdm_train/src/opsdm/config/opsdm_trainer.yaml`. Defaults match the paper: online replay on, structured schema, similarity 0.3, forward KL with clip tau 5.0, EMA teacher on.
 
 To serve replay vLLM yourself instead of letting the trainer start it:
 
