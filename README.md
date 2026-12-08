@@ -4,7 +4,7 @@
 
 Personalized agents have to write, update, and retrieve user-specific facts over dialogues that are much longer than one context window. Sequence-level RL only scores the memory bank after the whole dialogue, so every chunk receives the same delayed reward. **OPSDM** instead supervises each chunk at the **token** level.
 
-Additional experimental details are in our [supplemental material](SUPPLEMENTAL%20INFORMATION.pdf).
+Additional experimental details are in our [Supplemental Information](SUPPLEMENTAL%20INFORMATION.pdf).
 
 ## Method
 
